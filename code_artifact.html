@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>マイアプリ ポータル</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Inter & Noto Sans JP) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+        /* カードのホバーアニメーション */
+        .app-card {
+            transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        .app-card:hover {
+            transform: translateY(-3px);
+        }
+        .app-card:active {
+            transform: translateY(0px) scale(0.99);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col">
+
+    <!-- ヘッダー -->
+    <header class="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <!-- ロゴ＆タイトル -->
+            <div class="flex items-center space-x-3 min-w-0">
+                <div class="bg-blue-600 text-white p-2 rounded-xl shadow-sm shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 sm:h-6 sm:w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                    </svg>
+                </div>
+                <div class="truncate">
+                    <h1 class="text-base sm:text-xl font-bold tracking-tight truncate">マイアプリ ポータル</h1>
+                    <p id="statusSubtitle" class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">読み込み中...</p>
+                </div>
+            </div>
+
+            <!-- 右側アクション -->
+            <div class="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
+                <button type="button" id="reloadBtn" title="再読み込み" class="p-2 sm:px-3 sm:py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center gap-1.5 text-sm font-medium">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span class="hidden sm:inline">更新</span>
+                </button>
+                <button type="button" id="guideBtn" title="使い方ガイド" class="p-2 sm:px-3 sm:py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center gap-1.5 text-sm font-medium">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span class="hidden sm:inline">使い方</span>
+                </button>
+                <button type="button" id="themeToggleBtn" title="ダークモード切り替え" class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    <!-- 月アイコン（ライト時） -->
+                    <svg id="moonIcon" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                    </svg>
+                    <!-- 太陽アイコン（ダーク時） -->
+                    <svg id="sunIcon" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+        <!-- コントロールバー（検索 & フォルダ選択） -->
+        <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+            <!-- 検索バー -->
+            <div class="relative flex-1 max-w-md">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <input type="text" id="searchInput" placeholder="アプリ名やファイル名で検索..." class="w-full pl-11 pr-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all">
+                <button type="button" id="clearSearchBtn" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- フォルダ選択ボタン（file:// やプレビュー環境用） -->
+            <div class="flex items-center gap-2">
+                <input type="file" id="folderInput" webkitdirectory directory multiple class="hidden">
+                <button type="button" id="selectFolderBtn" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                    </svg>
+                    フォルダを選択して読み込む
+                </button>
+            </div>
+        </div>
+
+        <!-- 環境通知バナー（自動検出できない場合やデモ表示時に表示） -->
+        <div id="infoBanner" class="hidden bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-start gap-3">
+                <div class="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                    </svg>
+                </div>
+                <div>
+                    <p id="bannerTitle" class="text-sm font-semibold text-blue-900 dark:text-blue-100">手動設定 / デモ表示モード</p>
+                    <p id="bannerText" class="text-xs text-blue-700 dark:text-blue-300 mt-0.5">
+                        現在の環境ではフォルダ内の自動スキャンが制限されています。右上の「フォルダを選択して読み込む」ボタンを押すか、ローカルサーバー経由で開くと自動で検出されます。
+                    </p>
+                </div>
+            </div>
+            <button type="button" id="bannerDemoBtn" class="hidden shrink-0 text-xs font-semibold px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-700 hover:bg-blue-100 dark:hover:bg-slate-700 transition-colors">
+                デモを再表示
+            </button>
+        </div>
+
+        <!-- 件数表示 -->
+        <div class="flex items-center justify-between text-xs sm:text-sm text-slate-500 dark:text-slate-400 px-1">
+            <span id="countText">0 件のアプリ</span>
+            <span id="modeBadge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium text-xs">
+                待機中
+            </span>
+        </div>
+
+        <!-- アプリカードグリッド -->
+        <div id="appGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            <!-- JavaScriptでカードを生成 -->
+        </div>
+
+        <!-- 空の状態 -->
+        <div id="emptyState" class="hidden text-center py-16 px-4 bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
+            <div class="w-14 h-14 mx-auto mb-3 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+            <h3 class="text-base font-bold text-slate-700 dark:text-slate-200">一致するアプリが見つかりません</h3>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">検索キーワードを変更するか、「フォルダを選択して読み込む」をお試しください。</p>
+        </div>
+
+    </main>
+
+    <!-- フッター -->
+    <footer class="border-t border-slate-200 dark:border-slate-800 py-5 mt-auto">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-500">
+            <p>同じフォルダにHTMLファイルを置くだけで自動的に一覧化されます。</p>
+            <p>Powered by Single-File HTML Portal</p>
+        </div>
+    </footer>
+
+    <!-- 使い方ガイドモーダル -->
+    <div id="guideModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
+                <h2 class="text-lg font-bold flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    使い方ガイド
+                </h2>
+                <button type="button" id="closeGuideBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="px-6 py-5 space-y-4 text-sm text-slate-600 dark:text-slate-300 max-h-[75vh] overflow-y-auto">
+                <div>
+                    <h3 class="font-bold text-slate-800 dark:text-slate-100 mb-1">1. 完全自動モード（おすすめ）</h3>
+                    <p class="leading-relaxed">
+                        同じフォルダにHTMLファイルを置き、ローカルサーバー経由で開くと、自動でファイル名・<code>&lt;title&gt;</code>・<code>&lt;meta name="description"&gt;</code> を取得して表示します。
+                    </p>
+                    <div class="mt-2 bg-slate-100 dark:bg-slate-800 p-3 rounded-xl font-mono text-xs text-slate-700 dark:text-slate-200 space-y-1">
+                        <div># Pythonを使う場合</div>
+                        <div class="select-all text-blue-600 dark:text-blue-400">python -m http.server 8000</div>
+                        <div class="pt-1"># または VS Code の拡張機能「Live Server」を使用</div>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="font-bold text-slate-800 dark:text-slate-100 mb-1">2. フォルダ選択モード（サーバー不要）</h3>
+                    <p class="leading-relaxed">
+                        このHTMLを直接ダブルクリック（<code>file://</code>）で開いた場合は、ブラウザのセキュリティ制限により自動取得ができません。画面右上の<strong>「フォルダを選択して読み込む」</strong>ボタンからアプリが入ったフォルダを選んでください。
+                    </p>
+                </div>
+
+                <div>
+                    <h3 class="font-bold text-slate-800 dark:text-slate-100 mb-1">3. GitHub Pages などの静的ホスティング</h3>
+                    <p class="leading-relaxed">
+                        ディレクトリ一覧が返らないサーバーでは、このHTMLソースコード内にある <code>MANUAL_PAGES</code> 配列にファイル名（例: <code>"photo-pdf.html"</code>）を追記するだけで、タイトルや説明文を自動取得してカード表示できます。
+                    </p>
+                </div>
+            </div>
+            <div class="px-6 py-3.5 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+                <button type="button" id="closeGuideFooterBtn" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition-colors">
+                    閉じる
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =====================================================================
+         * 簡単設定エリア（GitHub Pages などディレクトリ一覧が出ない環境用）
+         * ---------------------------------------------------------------------
+         * 同じフォルダにあるHTMLファイル名を追加しておくと、自動検出できない
+         * 環境でも自動で <title> や <meta name="description"> を取得します。
+         * ===================================================================== */
+        const MANUAL_PAGES = [
+            // 例: "photo-pdf.html",
+            // 例: "memo.html",
+        ];
+
+        // プレビューや自動検出失敗時に表示するデモデータ
+        const DEMO_PAGES = [
+            {
+                fileName: 'photo-pdf.html',
+                title: '写真まとめPDFメーカー',
+                description: '複数の写真（JPG/PNG/WebP）をブラウザ内完結で1つのPDFにまとめるアプリ。並べ替え・90度回転・余白設定に対応。',
+                url: '#',
+                isDemo: true
+            },
+            {
+                fileName: 'sample-tool.html',
+                title: 'サンプル便利ツール（デモ）',
+                description: '同じフォルダにHTMLファイルを配置すると、このようにタイトルと説明文が自動で読み込まれ、タップで開けるようになります。',
+                url: '#',
+                isDemo: true
+            }
+        ];
+
+        // アプリ状態
+        let allPages = []; // { fileName, title, description, url, isDemo }
+        let activeBlobUrls = [];
+
+        // DOM要素
+        const appGrid = document.getElementById('appGrid');
+        const emptyState = document.getElementById('emptyState');
+        const searchInput = document.getElementById('searchInput');
+        const clearSearchBtn = document.getElementById('clearSearchBtn');
+        const folderInput = document.getElementById('folderInput');
+        const selectFolderBtn = document.getElementById('selectFolderBtn');
+        const reloadBtn = document.getElementById('reloadBtn');
+        const countText = document.getElementById('countText');
+        const modeBadge = document.getElementById('modeBadge');
+        const statusSubtitle = document.getElementById('statusSubtitle');
+        const infoBanner = document.getElementById('infoBanner');
+        const bannerTitle = document.getElementById('bannerTitle');
+        const bannerText = document.getElementById('bannerText');
+        const bannerDemoBtn = document.getElementById('bannerDemoBtn');
+
+        // ガイドモーダル要素
+        const guideBtn = document.getElementById('guideBtn');
+        const guideModal = document.getElementById('guideModal');
+        const closeGuideBtn = document.getElementById('closeGuideBtn');
+        const closeGuideFooterBtn = document.getElementById('closeGuideFooterBtn');
+
+        // テーマ切り替え
+        const themeToggleBtn = document.getElementById('themeToggleBtn');
+        const moonIcon = document.getElementById('moonIcon');
+        const sunIcon = document.getElementById('sunIcon');
+
+        function initTheme() {
+            const saved = localStorage.getItem('portal_theme');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (saved === 'dark' || (!saved && prefersDark)) {
+                document.documentElement.classList.add('dark');
+                moonIcon.classList.add('hidden');
+                sunIcon.classList.remove('hidden');
+            }
+        }
+        themeToggleBtn.addEventListener('click', () => {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('portal_theme', isDark ? 'dark' : 'light');
+            moonIcon.classList.toggle('hidden', isDark);
+            sunIcon.classList.toggle('hidden', !isDark);
+        });
+
+        // モーダル制御
+        const openGuide = () => {
+            guideModal.classList.remove('hidden');
+            guideModal.classList.add('flex');
+        };
+        const closeGuide = () => {
+            guideModal.classList.add('hidden');
+            guideModal.classList.remove('flex');
+        };
+        guideBtn.addEventListener('click', openGuide);
+        closeGuideBtn.addEventListener('click', closeGuide);
+        closeGuideFooterBtn.addEventListener('click', closeGuide);
+        guideModal.addEventListener('click', (e) => {
+            if (e.target === guideModal) closeGuide();
+        });
+
+        // 自分自身のファイル名を取得（一覧から除外するため）
+        function getCurrentFileName() {
+            const path = window.location.pathname;
+            const name = path.substring(path.lastIndexOf('/') + 1);
+            return decodeURIComponent(name || 'index.html').toLowerCase();
+        }
+
+        // HTML文字列から <title> と <meta name="description"> を抽出
+        function parseHtmlMetadata(htmlText, fallbackFileName) {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(htmlText, 'text/html');
+            const rawTitle = doc.querySelector('title')?.textContent?.trim();
+            const metaDesc = doc.querySelector('meta[name="description"]')?.getAttribute('content')?.trim();
+            return {
+                title: rawTitle || fallbackFileName.replace(/\.html?$/i, ''),
+                description: metaDesc || '説明文は設定されていません。'
+            };
+        }
+
+        // タイトルやファイル名から自動でアイコン＆カラーを割り当て
+        function getIconStyle(title, fileName) {
+            const text = (title + ' ' + fileName).toLowerCase();
+            if (text.includes('pdf') || text.includes('写真') || text.includes('photo') || text.includes('画像')) {
+                return { emoji: '📄', bg: 'bg-rose-100 dark:bg-rose-900/40', ring: 'border-rose-200 dark:border-rose-800/60' };
+            }
+            if (text.includes('メモ') || text.includes('memo') || text.includes('note') || text.includes('ノート')) {
+                return { emoji: '📝', bg: 'bg-amber-100 dark:bg-amber-900/40', ring: 'border-amber-200 dark:border-amber-800/60' };
+            }
+            if (text.includes('計算') || text.includes('calc') || text.includes('電卓') || text.includes('数値')) {
+                return { emoji: '🧮', bg: 'bg-emerald-100 dark:bg-emerald-900/40', ring: 'border-emerald-200 dark:border-emerald-800/60' };
+            }
+            if (text.includes('ゲーム') || text.includes('game') || text.includes('quiz') || text.includes('クイズ')) {
+                return { emoji: '🎮', bg: 'bg-purple-100 dark:bg-purple-900/40', ring: 'border-purple-200 dark:border-purple-800/60' };
+            }
+            if (text.includes('todo') || text.includes('タスク') || text.includes('管理') || text.includes('一覧')) {
+                return { emoji: '✅', bg: 'bg-sky-100 dark:bg-sky-900/40', ring: 'border-sky-200 dark:border-sky-800/60' };
+            }
+            // ファイル名から安定したカラーを選択
+            const palettes = [
+                { emoji: '🧩', bg: 'bg-blue-100 dark:bg-blue-900/40', ring: 'border-blue-200 dark:border-blue-800/60' },
+                { emoji: '⚡', bg: 'bg-indigo-100 dark:bg-indigo-900/40', ring: 'border-indigo-200 dark:border-indigo-800/60' },
+                { emoji: '🛠️', bg: 'bg-teal-100 dark:bg-teal-900/40', ring: 'border-teal-200 dark:border-teal-800/60' },
+                { emoji: '🌐', bg: 'bg-cyan-100 dark:bg-cyan-900/40', ring: 'border-cyan-200 dark:border-cyan-800/60' }
+            ];
+            let hash = 0;
+            for (let i = 0; i < text.length; i++) hash = text.charCodeAt(i) + ((hash << 5) - hash);
+            return palettes[Math.abs(hash) % palettes.length];
+        }
+
+        // カードグリッドの描画
+        function renderGrid() {
+            const keyword = searchInput.value.trim().toLowerCase();
+            clearSearchBtn.classList.toggle('hidden', keyword.length === 0);
+
+            const filtered = allPages.filter(page =>
+                page.title.toLowerCase().includes(keyword) ||
+                page.fileName.toLowerCase().includes(keyword) ||
+                page.description.toLowerCase().includes(keyword)
+            );
+
+            countText.textContent = `${filtered.length} 件のアプリ` + (keyword ? `（全 ${allPages.length} 件中）` : '');
+            appGrid.innerHTML = '';
+
+            if (filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            filtered.forEach(page => {
+                const iconStyle = getIconStyle(page.title, page.fileName);
+                const card = document.createElement('a');
+                card.href = page.url;
+                card.className = 'app-card group flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:border-blue-400 dark:hover:border-blue-500/70 focus:outline-none focus:ring-2 focus:ring-blue-500';
+
+                if (page.isDemo) {
+                    card.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        openGuide();
+                    });
+                }
+
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-3 mb-3">
+                        <div class="w-12 h-12 rounded-xl ${iconStyle.bg} border ${iconStyle.ring} flex items-center justify-center text-2xl shrink-0">
+                            ${iconStyle.emoji}
+                        </div>
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-mono font-medium max-w-[60%] truncate" title="${escapeHtml(page.fileName)}">
+                            ${escapeHtml(page.fileName)}
+                        </span>
+                    </div>
+                    <h2 class="text-base font-bold text-slate-800 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-1 mb-1.5">
+                        ${escapeHtml(page.title)}
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2 mb-4 flex-1">
+                        ${escapeHtml(page.description)}
+                    </p>
+                    <div class="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800 text-xs font-semibold text-blue-600 dark:text-blue-400">
+                        <span>${page.isDemo ? '使い方を見る（デモ）' : 'アプリを開く'}</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 transform group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                        </svg>
+                    </div>
+                `;
+                appGrid.appendChild(card);
+            });
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // Blob URLのメモリ解放
+        function revokeBlobUrls() {
+            activeBlobUrls.forEach(url => URL.revokeObjectURL(url));
+            activeBlobUrls = [];
+        }
+
+        // 1. サーバー環境の自動検出（./ へ fetch）
+        async function loadFromServer() {
+            revokeBlobUrls();
+            statusSubtitle.textContent = '同じフォルダ内のHTMLを検索中...';
+            modeBadge.textContent = '自動スキャン中';
+            infoBanner.classList.add('hidden');
+            bannerDemoBtn.classList.add('hidden');
+
+            const selfName = getCurrentFileName();
+
+            // file:// 環境では fetch('./') が必ず失敗するためスキップしてフォールバック
+            if (window.location.protocol === 'file:') {
+                loadFallback('ローカルファイル（file://）で開かれています');
+                return;
+            }
+
+            try {
+                const res = await fetch('./', { cache: 'no-store' });
+                if (!res.ok) throw new Error('ディレクトリ一覧を取得できませんでした');
+                const html = await res.text();
+
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                const links = Array.from(doc.querySelectorAll('a[href]'));
+
+                const fileSet = new Set();
+                for (const a of links) {
+                    const href = a.getAttribute('href') || '';
+                    if (href.startsWith('http://') || href.startsWith('https://') || href.startsWith('?') || href.startsWith('/')) {
+                        // 相対パスのみ対象（ただしLive Server等が返す /file.html 形式も考慮）
+                        if (!href.startsWith('/')) continue;
+                    }
+                    const cleanHref = href.split('?')[0].split('#')[0];
+                    const fileName = decodeURIComponent(cleanHref.substring(cleanHref.lastIndexOf('/') + 1));
+
+                    if (/\.html?$/i.test(fileName)) {
+                        const lower = fileName.toLowerCase();
+                        if (lower !== selfName && lower !== 'index.html' && lower !== 'portal.html') {
+                            fileSet.add(fileName);
+                        }
+                    }
+                }
+
+                // MANUAL_PAGES が指定されていればマージ
+                MANUAL_PAGES.forEach(name => {
+                    if (name && name.toLowerCase() !== selfName) fileSet.add(name);
+                });
+
+                const fileNames = Array.from(fileSet).sort();
+
+                if (fileNames.length === 0) {
+                    loadFallback('自動検出できるHTMLファイルがありませんでした');
+                    return;
+                }
+
+                // 各HTMLファイルをfetchしてメタデータ取得
+                const loaded = await Promise.all(fileNames.map(async (fileName) => {
+                    try {
+                        const fileRes = await fetch('./' + encodeURIComponent(fileName), { cache: 'no-store' });
+                        if (!fileRes.ok) throw new Error('fetch failed');
+                        const text = await fileRes.text();
+                        const meta = parseHtmlMetadata(text, fileName);
+                        return {
+                            fileName,
+                            title: meta.title,
+                            description: meta.description,
+                            url: './' + encodeURIComponent(fileName),
+                            isDemo: false
+                        };
+                    } catch {
+                        return {
+                            fileName,
+                            title: fileName.replace(/\.html?$/i, ''),
+                            description: 'タイトルを取得できませんでした。タップして開きます。',
+                            url: './' + encodeURIComponent(fileName),
+                            isDemo: false
+                        };
+                    }
+                }));
+
+                allPages = loaded;
+                statusSubtitle.textContent = '自動検出で読み込み完了';
+                modeBadge.textContent = 'サーバー自動検出';
+                renderGrid();
+            } catch (err) {
+                loadFallback('自動検出に対応していない環境です');
+            }
+        }
+
+        // フォールバック処理（MANUAL_PAGES → なければデモ表示）
+        async function loadFallback(reasonText) {
+            if (MANUAL_PAGES.length > 0) {
+                const loaded = await Promise.all(MANUAL_PAGES.map(async (fileName) => {
+                    try {
+                        const res = await fetch('./' + encodeURIComponent(fileName));
+                        const text = await res.text();
+                        const meta = parseHtmlMetadata(text, fileName);
+                        return { fileName, ...meta, url: './' + encodeURIComponent(fileName), isDemo: false };
+                    } catch {
+                        return { fileName, title: fileName.replace(/\.html?$/i, ''), description: '手動設定されたページです。', url: './' + encodeURIComponent(fileName), isDemo: false };
+                    }
+                }));
+                allPages = loaded;
+                statusSubtitle.textContent = '手動設定リストを表示中';
+                modeBadge.textContent = '手動設定モード';
+            } else {
+                allPages = DEMO_PAGES;
+                statusSubtitle.textContent = 'デモ表示中（フォルダを選択してください）';
+                modeBadge.textContent = 'デモ表示';
+                infoBanner.classList.remove('hidden');
+                bannerTitle.textContent = reasonText;
+                bannerText.textContent = '右上の「フォルダを選択して読み込む」ボタンを押して、HTMLファイルが入ったフォルダを選ぶと一覧表示されます。VS Code Live Server や python -m http.server で開くと完全自動で動きます。';
+            }
+            renderGrid();
+        }
+
+        // 2. フォルダ選択機能（input type="file" webkitdirectory）
+        selectFolderBtn.addEventListener('click', () => folderInput.click());
+
+        folderInput.addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files || []);
+            if (files.length === 0) return;
+
+            revokeBlobUrls();
+            const selfName = getCurrentFileName();
+            const htmlFiles = files.filter(f => {
+                const isHtml = /\.html?$/i.test(f.name);
+                const lower = f.name.toLowerCase();
+                return isHtml && lower !== selfName && lower !== 'index.html' && lower !== 'portal.html';
+            });
+
+            if (htmlFiles.length === 0) {
+                statusSubtitle.textContent = '選択フォルダ内にHTMLファイルが見つかりませんでした';
+                return;
+            }
+
+            const loaded = await Promise.all(htmlFiles.map(async (file) => {
+                const text = await file.text();
+                const meta = parseHtmlMetadata(text, file.name);
+                const blobUrl = URL.createObjectURL(new Blob([text], { type: 'text/html;charset=utf-8' }));
+                activeBlobUrls.push(blobUrl);
+
+                return {
+                    fileName: file.webkitRelativePath || file.name,
+                    title: meta.title,
+                    description: meta.description,
+                    url: blobUrl,
+                    isDemo: false
+                };
+            }));
+
+            loaded.sort((a, b) => a.fileName.localeCompare(b.fileName, 'ja'));
+            allPages = loaded;
+            statusSubtitle.textContent = `選択フォルダから ${loaded.length} 件を読み込みました`;
+            modeBadge.textContent = 'フォルダ選択モード';
+            infoBanner.classList.add('hidden');
+            renderGrid();
+            folderInput.value = '';
+        });
+
+        // 検索・更新イベント
+        searchInput.addEventListener('input', renderGrid);
+        clearSearchBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            renderGrid();
+            searchInput.focus();
+        });
+        reloadBtn.addEventListener('click', loadFromServer);
+
+        // 初期化
+        initTheme();
+        loadFromServer();
+    </script>
+</body>
+</html>
