@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>写真まとめPDFメーカー - ブラウザ完結で安心</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Inter & Noto Sans JP) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- jsPDF Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+        /* ドラッグ中のスタイル */
+        .drag-over {
+            border-color: #3b82f6 !important;
+            background-color: #eff6ff !important;
+        }
+        .dragging-item {
+            opacity: 0.4;
+            transform: scale(0.95);
+        }
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ヘッダー -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-blue-600 text-white p-2 rounded-xl shadow-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-800 leading-tight">写真まとめPDFメーカー</h1>
+                    <p class="text-[11px] sm:text-xs text-slate-500 flex items-center gap-1">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-emerald-500" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                        </svg>
+                        画像は送信されません（ブラウザ内完結）
+                    </p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8">
+            
+            <!-- 左側：アップロード＆プレビューエリア (lg:8カラム) -->
+            <div class="lg:col-span-8 flex flex-col space-y-6">
+                
+                <!-- ドラッグ＆ドロップエリア -->
+                <div id="dropZone" class="border-2 border-dashed border-slate-300 bg-white rounded-2xl p-6 sm:p-10 text-center transition-all duration-200 hover:border-blue-400 hover:bg-slate-50 cursor-pointer shadow-sm">
+                    <input type="file" id="fileInput" multiple accept="image/jpeg, image/png, image/webp" class="hidden">
+                    <div class="flex flex-col items-center justify-center space-y-3 pointer-events-none">
+                        <div class="w-14 h-14 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                            </svg>
+                        </div>
+                        <div>
+                            <p class="text-base sm:text-lg font-semibold text-slate-700">ここに画像をドラッグ＆ドロップ</p>
+                            <p class="text-xs sm:text-sm text-slate-500 mt-1">またはクリックしてファイルを選択（複数選択可）</p>
+                        </div>
+                        <span class="inline-block bg-slate-100 text-slate-600 text-xs font-medium px-3 py-1 rounded-full">
+                            対応形式：JPG / PNG / WebP
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 画像リスト操作バー -->
+                <div id="listToolbar" class="hidden flex-wrap items-center justify-between gap-3 bg-white p-3 sm:px-4 rounded-xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center space-x-2">
+                        <span class="bg-blue-100 text-blue-700 text-xs font-bold px-2.5 py-1 rounded-full" id="imageCountBadge">0枚</span>
+                        <span class="text-sm font-medium text-slate-600">の写真を追加済み</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button type="button" id="addMoreBtn" class="text-xs sm:text-sm font-medium text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                            </svg>
+                            さらに追加
+                        </button>
+                        <button type="button" id="clearAllBtn" class="text-xs sm:text-sm font-medium text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                            すべてクリア
+                        </button>
+                    </div>
+                </div>
+
+                <!-- プレビューグリッド -->
+                <div id="previewGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                    <!-- JavaScriptで動的にカードを追加 -->
+                </div>
+
+                <!-- 空の状態のヒント -->
+                <div id="emptyHint" class="text-center py-8 text-slate-400 text-sm">
+                    写真を追加すると、ここにプレビューが表示されます。<br class="hidden sm:inline">ドラッグ＆ドロップやボタンで順番を並べ替えたり、90度回転させることができます。
+                </div>
+
+            </div>
+
+            <!-- 右側：PDF出力設定パネル (lg:4カラム) -->
+            <div class="lg:col-span-4">
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 sticky top-24">
+                    <h2 class="text-base font-bold text-slate-800 pb-3 mb-4 border-b border-slate-100 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                        </svg>
+                        PDF出力設定
+                    </h2>
+
+                    <form id="pdfSettingsForm" class="space-y-5">
+                        <!-- ファイル名 -->
+                        <div>
+                            <label for="fileNameInput" class="block text-sm font-semibold text-slate-700 mb-1.5">ファイル名</label>
+                            <div class="flex rounded-xl shadow-sm">
+                                <input type="text" id="fileNameInput" value="photos" placeholder="photos" class="flex-1 min-w-0 block w-full px-3 py-2.5 rounded-l-xl border border-r-0 border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all">
+                                <span class="inline-flex items-center px-3 rounded-r-xl border border-l-0 border-slate-300 bg-slate-50 text-slate-500 text-sm font-medium">
+                                    .pdf
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- 用紙サイズ -->
+                        <div>
+                            <label for="pageSizeSelect" class="block text-sm font-semibold text-slate-700 mb-1.5">用紙サイズ</label>
+                            <select id="pageSizeSelect" class="block w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all cursor-pointer">
+                                <option value="a4" selected>A4（標準）</option>
+                                <option value="letter">Letter</option>
+                                <option value="fit">画像サイズに合わせる</option>
+                            </select>
+                        </div>
+
+                        <!-- 向き -->
+                        <div id="orientationGroup">
+                            <label class="block text-sm font-semibold text-slate-700 mb-1.5">用紙の向き</label>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <label class="relative flex items-center justify-center p-2.5 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition-all has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700">
+                                    <input type="radio" name="orientation" value="portrait" checked class="sr-only">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <rect x="6" y="3" width="12" height="18" rx="2" />
+                                    </svg>
+                                    <span class="text-sm font-medium">縦（ポートレート）</span>
+                                </label>
+                                <label class="relative flex items-center justify-center p-2.5 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition-all has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700">
+                                    <input type="radio" name="orientation" value="landscape" class="sr-only">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <rect x="3" y="6" width="18" height="12" rx="2" />
+                                    </svg>
+                                    <span class="text-sm font-medium">横（ランドスケープ）</span>
+                                </label>
+                            </div>
+                            <p id="orientationNote" class="hidden text-xs text-amber-600 mt-1.5">※「画像サイズに合わせる」選択時は各画像の向きに自動調整されます。</p>
+                        </div>
+
+                        <!-- 余白 -->
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1.5">余白</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <label class="relative flex items-center justify-center py-2 px-2 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition-all has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700">
+                                    <input type="radio" name="margin" value="0" class="sr-only">
+                                    <span class="text-sm font-medium">なし</span>
+                                </label>
+                                <label class="relative flex items-center justify-center py-2 px-2 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition-all has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700">
+                                    <input type="radio" name="margin" value="10" checked class="sr-only">
+                                    <span class="text-sm font-medium">小</span>
+                                </label>
+                                <label class="relative flex items-center justify-center py-2 px-2 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition-all has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700">
+                                    <input type="radio" name="margin" value="20" class="sr-only">
+                                    <span class="text-sm font-medium">中</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- 生成ボタン -->
+                        <div class="pt-2">
+                            <button type="button" id="generatePdfBtn" disabled class="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 text-sm sm:text-base">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                </svg>
+                                PDFを作成してダウンロード
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- フッター -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-auto">
+        <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-400">
+            すべての処理はお使いのブラウザ内で行われるため、外部サーバーに画像がアップロードされることはありません。
+        </div>
+    </footer>
+
+    <!-- ローディングオーバーレイ -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center">
+        <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-2xl flex flex-col items-center max-w-xs w-full mx-4 text-center">
+            <div class="w-12 h-12 border-4 border-blue-100 border-t-blue-600 rounded-full animate-spin mb-4"></div>
+            <h3 class="text-base font-bold text-slate-800">PDFを作成しています...</h3>
+            <p class="text-xs text-slate-500 mt-1" id="loadingProgressText">画像を処理中...</p>
+        </div>
+    </div>
+
+    <!-- カスタム通知トースト（alert代替） -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 transform transition-all duration-300 translate-y-20 opacity-0 pointer-events-none">
+        <div id="toastInner" class="bg-slate-800 text-white px-5 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2">
+            <span id="toastMessage">メッセージ</span>
+        </div>
+    </div>
+
+    <!-- カスタム確認モーダル（confirm代替） -->
+    <div id="confirmModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 transform transition-all">
+            <h3 class="text-lg font-bold text-slate-800 mb-2">すべての画像を削除しますか？</h3>
+            <p class="text-sm text-slate-500 mb-6">追加した写真リストがすべてクリアされます。この操作は元に戻せません。</p>
+            <div class="flex justify-end space-x-3">
+                <button type="button" id="cancelClearBtn" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">キャンセル</button>
+                <button type="button" id="confirmClearBtn" class="px-4 py-2 text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors shadow-sm">クリアする</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // アプリケーションの状態管理
+        let images = []; // { id, name, dataUrl, rotation (0, 90, 180, 270) }
+        let draggedIndex = null;
+
+        // DOM要素の取得
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const addMoreBtn = document.getElementById('addMoreBtn');
+        const clearAllBtn = document.getElementById('clearAllBtn');
+        const listToolbar = document.getElementById('listToolbar');
+        const imageCountBadge = document.getElementById('imageCountBadge');
+        const previewGrid = document.getElementById('previewGrid');
+        const emptyHint = document.getElementById('emptyHint');
+        const generatePdfBtn = document.getElementById('generatePdfBtn');
+        const pageSizeSelect = document.getElementById('pageSizeSelect');
+        const orientationGroup = document.getElementById('orientationGroup');
+        const orientationNote = document.getElementById('orientationNote');
+        const fileNameInput = document.getElementById('fileNameInput');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const loadingProgressText = document.getElementById('loadingProgressText');
+        const toast = document.getElementById('toast');
+        const toastInner = document.getElementById('toastInner');
+        const toastMessage = document.getElementById('toastMessage');
+        const confirmModal = document.getElementById('confirmModal');
+        const cancelClearBtn = document.getElementById('cancelClearBtn');
+        const confirmClearBtn = document.getElementById('confirmClearBtn');
+
+        // トースト通知を表示する関数
+        let toastTimer = null;
+        function showToast(message, type = 'info') {
+            toastMessage.textContent = message;
+            toastInner.className = 'px-5 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 ' + 
+                (type === 'error' ? 'bg-rose-600 text-white' : 
+                 type === 'success' ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-white');
+            
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // 用紙サイズ変更時の「向き」UIの制御
+        pageSizeSelect.addEventListener('change', () => {
+            const isFit = pageSizeSelect.value === 'fit';
+            const radios = orientationGroup.querySelectorAll('input[type="radio"]');
+            radios.forEach(radio => {
+                radio.disabled = isFit;
+                const label = radio.closest('label');
+                if (isFit) {
+                    label.classList.add('opacity-40', 'pointer-events-none');
+                } else {
+                    label.classList.remove('opacity-40', 'pointer-events-none');
+                }
+            });
+            orientationNote.classList.toggle('hidden', !isFit);
+        });
+
+        // ファイル選択・ドラッグ＆ドロップのイベント設定
+        dropZone.addEventListener('click', () => fileInput.click());
+        addMoreBtn.addEventListener('click', () => fileInput.click());
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFiles(e.target.files);
+                fileInput.value = ''; // 同じファイルを再選択できるようにリセット
+            }
+        });
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.add('drag-over');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.remove('drag-over');
+            });
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            if (dt && dt.files.length > 0) {
+                handleFiles(dt.files);
+            }
+        });
+
+        // アップロードされたファイルを読み込んで配列に追加
+        async function handleFiles(fileList) {
+            const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+            const validFiles = Array.from(fileList).filter(file => allowedTypes.includes(file.type));
+
+            if (validFiles.length === 0) {
+                showToast('JPG、PNG、またはWebP形式の画像を選択してください。', 'error');
+                return;
+            }
+
+            if (validFiles.length < fileList.length) {
+                showToast('非対応の形式のファイルはスキップされました。', 'info');
+            }
+
+            for (const file of validFiles) {
+                try {
+                    const dataUrl = await readFileAsDataURL(file);
+                    images.push({
+                        id: 'img_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                        name: file.name,
+                        dataUrl: dataUrl,
+                        rotation: 0
+                    });
+                } catch (err) {
+                    console.error('画像読み込みエラー:', err);
+                }
+            }
+
+            renderList();
+            showToast(`${validFiles.length}枚の画像を追加しました。`, 'success');
+        }
+
+        function readFileAsDataURL(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // すべてクリア（モーダル経由）
+        clearAllBtn.addEventListener('click', () => {
+            confirmModal.classList.remove('hidden');
+            confirmModal.classList.add('flex');
+        });
+
+        cancelClearBtn.addEventListener('click', () => {
+            confirmModal.classList.add('hidden');
+            confirmModal.classList.remove('flex');
+        });
+
+        confirmClearBtn.addEventListener('click', () => {
+            images = [];
+            renderList();
+            confirmModal.classList.add('hidden');
+            confirmModal.classList.remove('flex');
+            showToast('すべての画像をクリアしました。');
+        });
+
+        // 画像リストの描画
+        function renderList() {
+            previewGrid.innerHTML = '';
+
+            if (images.length === 0) {
+                listToolbar.classList.add('hidden');
+                listToolbar.classList.remove('flex');
+                emptyHint.classList.remove('hidden');
+                generatePdfBtn.disabled = true;
+                return;
+            }
+
+            listToolbar.classList.remove('hidden');
+            listToolbar.classList.add('flex');
+            emptyHint.classList.add('hidden');
+            generatePdfBtn.disabled = false;
+            imageCountBadge.textContent = `${images.length}枚`;
+
+            images.forEach((img, index) => {
+                const card = document.createElement('div');
+                card.className = 'bg-white border border-slate-200 rounded-2xl p-3 shadow-sm hover:shadow-md transition-all flex flex-col cursor-grab active:cursor-grabbing relative group';
+                card.draggable = true;
+                card.dataset.index = index;
+
+                // カード内の並べ替えドラッグ＆ドロップイベント
+                card.addEventListener('dragstart', (e) => {
+                    draggedIndex = index;
+                    card.classList.add('dragging-item');
+                    e.dataTransfer.effectAllowed = 'move';
+                });
+
+                card.addEventListener('dragend', () => {
+                    card.classList.remove('dragging-item');
+                    draggedIndex = null;
+                    document.querySelectorAll('#previewGrid > div').forEach(el => el.classList.remove('ring-2', 'ring-blue-500'));
+                });
+
+                card.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    if (draggedIndex !== null && draggedIndex !== index) {
+                        card.classList.add('ring-2', 'ring-blue-500');
+                    }
+                });
+
+                card.addEventListener('dragleave', () => {
+                    card.classList.remove('ring-2', 'ring-blue-500');
+                });
+
+                card.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    card.classList.remove('ring-2', 'ring-blue-500');
+                    if (draggedIndex !== null && draggedIndex !== index) {
+                        const movedItem = images.splice(draggedIndex, 1)[0];
+                        images.splice(index, 0, movedItem);
+                        renderList();
+                    }
+                });
+
+                // ページ番号バッジ
+                const badge = document.createElement('div');
+                badge.className = 'absolute top-2 left-2 z-10 bg-slate-800/75 text-white text-xs font-bold px-2 py-0.5 rounded-md backdrop-blur-sm';
+                badge.textContent = index + 1;
+                card.appendChild(badge);
+
+                // サムネイル表示領域
+                const imgWrapper = document.createElement('div');
+                imgWrapper.className = 'w-full h-40 bg-slate-100 rounded-xl overflow-hidden flex items-center justify-center mb-3 p-2';
+                const imgEl = document.createElement('img');
+                imgEl.src = img.dataUrl;
+                imgEl.alt = img.name;
+                imgEl.className = 'max-w-full max-h-full object-contain transition-transform duration-300 rounded';
+                imgEl.style.transform = `rotate(${img.rotation}deg)`;
+                imgWrapper.appendChild(imgEl);
+                card.appendChild(imgWrapper);
+
+                // ファイル名
+                const nameEl = document.createElement('p');
+                nameEl.className = 'text-xs font-medium text-slate-700 truncate mb-3 px-1';
+                nameEl.title = img.name;
+                nameEl.textContent = img.name;
+                card.appendChild(nameEl);
+
+                // アクションボタン（左へ、右へ、回転、削除）
+                const actions = document.createElement('div');
+                actions.className = 'flex items-center justify-between gap-1 mt-auto pt-2 border-t border-slate-100';
+
+                // 移動ボタン群
+                const moveGroup = document.createElement('div');
+                moveGroup.className = 'flex items-center gap-1';
+
+                const leftBtn = createIconButton(
+                    `<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>`,
+                    '前へ移動',
+                    index === 0,
+                    () => moveImage(index, -1)
+                );
+                const rightBtn = createIconButton(
+                    `<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>`,
+                    '次へ移動',
+                    index === images.length - 1,
+                    () => moveImage(index, 1)
+                );
+                moveGroup.appendChild(leftBtn);
+                moveGroup.appendChild(rightBtn);
+
+                // 編集ボタン群（回転・削除）
+                const editGroup = document.createElement('div');
+                editGroup.className = 'flex items-center gap-1';
+
+                const rotateBtn = createIconButton(
+                    `<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>`,
+                    '90度回転',
+                    false,
+                    () => rotateImage(index),
+                    'hover:bg-blue-50 hover:text-blue-600'
+                );
+
+                const deleteBtn = createIconButton(
+                    `<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>`,
+                    '削除',
+                    false,
+                    () => deleteImage(index),
+                    'hover:bg-rose-50 hover:text-rose-600'
+                );
+
+                editGroup.appendChild(rotateBtn);
+                editGroup.appendChild(deleteBtn);
+
+                actions.appendChild(moveGroup);
+                actions.appendChild(editGroup);
+                card.appendChild(actions);
+
+                previewGrid.appendChild(card);
+            });
+        }
+
+        function createIconButton(svgHtml, title, disabled, onClick, extraHoverClass = 'hover:bg-slate-100 hover:text-slate-800') {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.title = title;
+            btn.disabled = disabled;
+            btn.innerHTML = svgHtml;
+            btn.className = `p-1.5 rounded-lg text-slate-500 transition-colors ${disabled ? 'opacity-30 cursor-not-allowed' : extraHoverClass}`;
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                onClick();
+            });
+            return btn;
+        }
+
+        // 画像の移動
+        function moveImage(index, direction) {
+            const targetIndex = index + direction;
+            if (targetIndex < 0 || targetIndex >= images.length) return;
+            const temp = images[index];
+            images[index] = images[targetIndex];
+            images[targetIndex] = temp;
+            renderList();
+        }
+
+        // 画像の90度回転
+        function rotateImage(index) {
+            images[index].rotation = (images[index].rotation + 90) % 360;
+            renderList();
+        }
+
+        // 画像の削除
+        function deleteImage(index) {
+            images.splice(index, 1);
+            renderList();
+        }
+
+        // Canvasを使って画像を回転・JPEG化し、サイズとDataURLを返すヘルパー
+        function processImageForPdf(dataUrl, rotation) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+
+                    const isRotated90 = rotation === 90 || rotation === 270;
+                    canvas.width = isRotated90 ? img.height : img.width;
+                    canvas.height = isRotated90 ? img.width : img.height;
+
+                    // 背景を白で塗りつぶす（透過PNG/WebP対策）
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                    ctx.translate(canvas.width / 2, canvas.height / 2);
+                    ctx.rotate((rotation * Math.PI) / 180);
+                    ctx.drawImage(img, -img.width / 2, -img.height / 2);
+
+                    resolve({
+                        dataUrl: canvas.toDataURL('image/jpeg', 0.92),
+                        width: canvas.width,
+                        height: canvas.height
+                    });
+                };
+                img.onerror = reject;
+                img.src = dataUrl;
+            });
+        }
+
+        // PDF生成とダウンロード処理
+        generatePdfBtn.addEventListener('click', async () => {
+            if (images.length === 0) return;
+
+            loadingOverlay.classList.remove('hidden');
+            loadingOverlay.classList.add('flex');
+            generatePdfBtn.disabled = true;
+
+            try {
+                const { jsPDF } = window.jspdf;
+                const pageSize = pageSizeSelect.value; // 'a4', 'letter', 'fit'
+                const orientation = document.querySelector('input[name="orientation"]:checked').value; // 'portrait', 'landscape'
+                const marginMm = parseFloat(document.querySelector('input[name="margin"]:checked').value); // 0, 10, 20
+                let fileName = fileNameInput.value.trim() || 'photos';
+                if (!fileName.toLowerCase().endsWith('.pdf')) {
+                    fileName += '.pdf';
+                }
+
+                let pdf = null;
+
+                for (let i = 0; i < images.length; i++) {
+                    loadingProgressText.textContent = `${i + 1} / ${images.length} 枚目を処理中...`;
+                    // UI更新をブラウザに反映させるため一瞬待機
+                    await new Promise(r => setTimeout(r, 15));
+
+                    const processed = await processImageForPdf(images[i].dataUrl, images[i].rotation);
+
+                    if (pageSize === 'fit') {
+                        // 画像サイズに合わせる（pxをmm相当に変換: 96dpi基準 1px ≒ 0.264583mm）
+                        const pxToMm = 0.264583;
+                        const imgWidthMm = processed.width * pxToMm;
+                        const imgHeightMm = processed.height * pxToMm;
+                        const pageW = imgWidthMm + marginMm * 2;
+                        const pageH = imgHeightMm + marginMm * 2;
+                        const imgOrient = pageW >= pageH ? 'landscape' : 'portrait';
+
+                        if (i === 0) {
+                            pdf = new jsPDF({
+                                orientation: imgOrient,
+                                unit: 'mm',
+                                format: [pageW, pageH]
+                            });
+                        } else {
+                            pdf.addPage([pageW, pageH], imgOrient);
+                        }
+
+                        pdf.addImage(processed.dataUrl, 'JPEG', marginMm, marginMm, imgWidthMm, imgHeightMm);
+                    } else {
+                        // 固定用紙サイズ（A4 / Letter）
+                        if (i === 0) {
+                            pdf = new jsPDF({
+                                orientation: orientation,
+                                unit: 'mm',
+                                format: pageSize
+                            });
+                        } else {
+                            pdf.addPage(pageSize, orientation);
+                        }
+
+                        const pageW = pdf.internal.pageSize.getWidth();
+                        const pageH = pdf.internal.pageSize.getHeight();
+                        const availW = pageW - marginMm * 2;
+                        const availH = pageH - marginMm * 2;
+
+                        // アスペクト比を保って中央に収める計算
+                        const imgRatio = processed.width / processed.height;
+                        const availRatio = availW / availH;
+
+                        let drawW, drawH;
+                        if (imgRatio > availRatio) {
+                            drawW = availW;
+                            drawH = availW / imgRatio;
+                        } else {
+                            drawH = availH;
+                            drawW = availH * imgRatio;
+                        }
+
+                        const x = marginMm + (availW - drawW) / 2;
+                        const y = marginMm + (availH - drawH) / 2;
+
+                        pdf.addImage(processed.dataUrl, 'JPEG', x, y, drawW, drawH);
+                    }
+                }
+
+                loadingProgressText.textContent = 'ダウンロードを開始しています...';
+                pdf.save(fileName);
+                showToast(`「${fileName}」を作成しました！`, 'success');
+            } catch (error) {
+                console.error('PDF生成エラー:', error);
+                showToast('PDFの作成中にエラーが発生しました。', 'error');
+            } finally {
+                loadingOverlay.classList.add('hidden');
+                loadingOverlay.classList.remove('flex');
+                generatePdfBtn.disabled = images.length === 0;
+            }
+        });
+    </script>
+</body>
+</html>
