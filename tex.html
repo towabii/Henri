@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TeX → PDF 変換ツール</title>
+  <meta name="description" content="ブラウザ上でLaTeX/TeXコードや数式をリアルタイムにプレビューし、きれいなA4のPDFとして保存できるツールです。" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- KaTeX (数式レンダリング) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+  <style>
+    /* プレビュー紙面のスタイル */
+    #preview-paper {
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", Georgia, serif;
+      line-height: 1.85;
+      color: #111827;
+    }
+    #preview-paper h1 {
+      font-size: 1.65rem;
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 0.4rem;
+    }
+    #preview-paper .doc-meta {
+      text-align: center;
+      color: #4b5563;
+      font-size: 0.95rem;
+      margin-bottom: 1.75rem;
+    }
+    #preview-paper h2 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-top: 1.5rem;
+      margin-bottom: 0.6rem;
+      border-bottom: 1px solid #d1d5db;
+      padding-bottom: 0.25rem;
+    }
+    #preview-paper h3 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-top: 1.1rem;
+      margin-bottom: 0.4rem;
+    }
+    #preview-paper p {
+      margin-bottom: 0.75rem;
+      text-align: justify;
+    }
+    #preview-paper ul {
+      list-style-type: disc;
+      padding-left: 1.5rem;
+      margin-bottom: 0.75rem;
+    }
+    #preview-paper ol {
+      list-style-type: decimal;
+      padding-left: 1.5rem;
+      margin-bottom: 0.75rem;
+    }
+    #preview-paper li {
+      margin-bottom: 0.25rem;
+    }
+    #preview-paper .katex-display {
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 0.5rem 0;
+    }
+
+    /* 印刷・PDF出力時の最適化 */
+    @page {
+      size: A4;
+      margin: 18mm 18mm 20mm 18mm;
+    }
+    @media print {
+      body {
+        background: #ffffff !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #workspace {
+        display: block !important;
+        height: auto !important;
+        padding: 0 !important;
+      }
+      #preview-wrapper {
+        border: none !important;
+        box-shadow: none !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+        overflow: visible !important;
+      }
+      #preview-paper {
+        box-shadow: none !important;
+        border: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+      }
+      h2, h3 {
+        break-after: avoid;
+      }
+      .katex-display {
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 h-screen flex flex-col">
+
+  <!-- ヘッダー -->
+  <header class="no-print bg-white border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
+    <div class="flex items-center gap-3">
+      <a href="./index.html" class="text-slate-500 hover:text-slate-800 text-sm font-medium flex items-center gap-1 transition">
+        ← ポータルへ戻る
+      </a>
+      <span class="text-slate-300">|</span>
+      <h1 class="text-base sm:text-lg font-bold text-slate-900">TeX → PDF 変換ツール</h1>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <select id="template-select" class="text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
+        <option value="report">テンプレート: 数学レポート</option>
+        <option value="formulas">テンプレート: 公式・数式集</option>
+        <option value="empty">テンプレート: 白紙</option>
+      </select>
+      <button id="btn-download-tex" class="text-sm px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-medium transition">
+        .tex保存
+      </button>
+      <button id="btn-print-pdf" class="text-sm px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-sm transition">
+        PDFとして保存 / 印刷
+      </button>
+    </div>
+  </header>
+
+  <!-- スニペットツールバー -->
+  <div class="no-print bg-slate-50 border-b border-slate-200 px-4 py-2 flex items-center gap-1.5 overflow-x-auto shrink-0">
+    <span class="text-xs text-slate-500 font-medium mr-1 shrink-0">挿入:</span>
+    <button data-snippet="\section{見出し}" class="snippet-btn text-xs px-2.5 py-1 rounded bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-300 shrink-0">見出し</button>
+    <button data-snippet="\subsection{小見出し}" class="snippet-btn text-xs px-2.5 py-1 rounded bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-300 shrink-0">小見出し</button>
+    <button data-snippet="$$\n\n$$" class="snippet-btn text-xs px-2.5 py-1 rounded bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-300 shrink-0">数式ブロック</button>
+    <button data-snippet="\frac{a}{b}" class="snippet-btn text-xs px-2.5 py-1 rounded bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-300 shrink-0">分数</button>
+    <button data-snippet="\sqrt{x}" class="snippet-btn text-xs px-2.5 py-1 rounded bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-300 shrink-0">ルート</button>
+    <button data-snippet="\sum_{k=1}^{n} a_k" class="snippet-btn text-xs px-2.5 py-1 rounded bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-300 shrink-0">Σ和</button>
+    <button data-snippet="\int_{a}^{b} f(x)\,dx" class="snippet-btn text-xs px-2.5 py-1 rounded bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-300 shrink-0">積分</button>
+    <button data-snippet="\begin{pmatrix} a & b \\ c & d \end{pmatrix}" class="snippet-btn text-xs px-2.5 py-1 rounded bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-300 shrink-0">行列</button>
+    <button data-snippet="\begin{itemize}\n  \item 項目1\n  \item 項目2\n\end{itemize}" class="snippet-btn text-xs px-2.5 py-1 rounded bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-300 shrink-0">箇条書き</button>
+  </div>
+
+  <!-- メインエディタ＆プレビュー -->
+  <main id="workspace" class="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-0 min-h-0">
+    <!-- 左: TeX エディタ -->
+    <section class="no-print flex flex-col border-r border-slate-200 bg-slate-900 min-h-0">
+      <div class="px-4 py-1.5 bg-slate-800 text-slate-300 text-xs flex justify-between items-center shrink-0">
+        <span>LaTeX / TeX エディタ</span>
+        <span id="char-count" class="text-slate-400">0 文字</span>
+      </div>
+      <textarea
+        id="tex-input"
+        spellcheck="false"
+        class="flex-1 w-full bg-slate-900 text-slate-100 font-mono text-sm leading-relaxed p-4 focus:outline-none resize-none"
+        placeholder="\title{タイトル}&#10;\section{はじめに}&#10;ここに文章や $E=mc^2$ のような数式を入力してください。"
+      ></textarea>
+    </section>
+
+    <!-- 右: リアルタイムプレビュー -->
+    <section id="preview-wrapper" class="flex flex-col bg-slate-200 overflow-y-auto p-4 sm:p-6 min-h-0">
+      <div id="preview-paper" class="bg-white w-full max-w-[210mm] min-h-[297mm] mx-auto p-8 sm:p-12 shadow-md border border-slate-200 rounded-sm">
+        <!-- ここに描画結果が入る -->
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const TEMPLATES = {
+      report: `\\title{二次方程式と微積分の基礎}
+\\author{作成者名}
+\\date{2026年12月22日}
+
+\\section{二次方程式の解の公式}
+一般の二次方程式 $ax^2 + bx + c = 0$ （ただし $a \\neq 0$ ）の解は、次の公式で与えられる。
+$$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$
+
+判別式 $D = b^2 - 4ac$ の符号によって、実数解の個数は以下のように分類される。
+\\begin{itemize}
+  \\item $D > 0$ のとき：異なる2つの実数解
+  \\item $D = 0$ のとき：重解（1つの実数解）
+  \\item $D < 0$ のとき：実数解なし（異なる2つの虚数解）
+\\end{itemize}
+
+\\section{定積分と面積}
+連続関数 $f(x)$ の区間 $[a, b]$ における定積分は、次のように表される。
+$$\\int_{a}^{b} f(x)\\,dx = F(b) - F(a)$$
+
+\\subsection{計算例}
+例えば、$f(x) = x^2$ を $0$ から $1$ まで積分すると、
+$$\\int_{0}^{1} x^2\\,dx = \\left[ \\frac{x^3}{3} \\right]_0^1 = \\frac{1}{3}$$
+となる。`,
+
+      formulas: `\\title{よく使う数学公式集}
+\\date{まとめシート}
+
+\\section{三角関数}
+$$\\sin^2\\theta + \\cos^2\\theta = 1$$
+$$\\sin(\\alpha \\pm \\beta) = \\sin\\alpha\\cos\\beta \\pm \\cos\\alpha\\sin\\beta$$
+
+\\section{数列の和}
+$$\\sum_{k=1}^{n} k = \\frac{1}{2}n(n+1)$$
+$$\\sum_{k=1}^{n} k^2 = \\frac{1}{6}n(n+1)(2n+1)$$
+
+\\section{行列と行列式}
+$$A = \\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}, \\quad \\det(A) = ad - bc$$`,
+
+      empty: `\\title{無題のドキュメント}
+\\author{}
+\\date{}
+
+\\section{見出し}
+ここに本文や数式 $a^2 + b^2 = c^2$ を入力してください。`
+    };
+
+    const texInput = document.getElementById('tex-input');
+    const previewPaper = document.getElementById('preview-paper');
+    const charCount = document.getElementById('char-count');
+    const templateSelect = document.getElementById('template-select');
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    // 簡易 LaTeX 構造パーサー（数式部分は KaTeX の auto-render に任せる）
+    function parseLatex(src) {
+      let text = src.replace(/\r\n/g, '\n');
+
+      // コメント行を除去（\% は除く）
+      text = text.replace(/(^|[^\\])%.*$/gm, '$1');
+
+      // メタデータ抽出
+      const titleMatch = text.match(/\\title\{([^}]*)\}/);
+      const authorMatch = text.match(/\\author\{([^}]*)\}/);
+      const dateMatch = text.match(/\\date\{([^}]*)\}/);
+
+      text = text
+        .replace(/\\title\{[^}]*\}/g, '')
+        .replace(/\\author\{[^}]*\}/g, '')
+        .replace(/\\date\{[^}]*\}/g, '')
+        .replace(/\\maketitle/g, '')
+        .replace(/\\documentclass(\[[^\]]*\])?\{[^}]*\}/g, '')
+        .replace(/\\usepackage(\[[^\]]*\])?\{[^}]*\}/g, '')
+        .replace(/\\begin\{document\}/g, '')
+        .replace(/\\end\{document\}/g, '');
+
+      let html = '';
+      if (titleMatch && titleMatch[1].trim()) {
+        html += `<h1>${escapeHtml(titleMatch[1].trim())}</h1>`;
+      }
+      const metaParts = [];
+      if (authorMatch && authorMatch[1].trim()) metaParts.push(escapeHtml(authorMatch[1].trim()));
+      if (dateMatch && dateMatch[1].trim()) metaParts.push(escapeHtml(dateMatch[1].trim()));
+      if (metaParts.length > 0) {
+        html += `<div class="doc-meta">${metaParts.join(' &nbsp;/&nbsp; ')}</div>`;
+      }
+
+      // ブロック要素を順にHTML化
+      let body = escapeHtml(text);
+
+      // 箇条書き (itemize)
+      body = body.replace(/\\begin\{itemize\}([\s\S]*?)\\end\{itemize\}/g, (_, inner) => {
+        const items = inner.split('\\item').slice(1).map(i => `<li>${i.trim()}</li>`).join('');
+        return `<ul>${items}</ul>`;
+      });
+
+      // 番号付きリスト (enumerate)
+      body = body.replace(/\\begin\{enumerate\}([\s\S]*?)\\end\{enumerate\}/g, (_, inner) => {
+        const items = inner.split('\\item').slice(1).map(i => `<li>${i.trim()}</li>`).join('');
+        return `<ol>${items}</ol>`;
+      });
+
+      // 見出し
+      body = body.replace(/\\section\*?\{([^}]*)\}/g, '<h2>$1</h2>');
+      body = body.replace(/\\subsection\*?\{([^}]*)\}/g, '<h3>$1</h3>');
+
+      // 装飾
+      body = body.replace(/\\textbf\{([^}]*)\}/g, '<strong>$1</strong>');
+      body = body.replace(/\\textit\{([^}]*)\}/g, '<em>$1</em>');
+      body = body.replace(/\\underline\{([^}]*)\}/g, '<u>$1</u>');
+
+      // 段落処理
+      const blocks = body.split(/\n{2,}/);
+      const renderedBlocks = blocks.map(b => {
+        const trimmed = b.trim();
+        if (!trimmed) return '';
+        if (/^<(h2|h3|ul|ol)/.test(trimmed)) return trimmed;
+        if (trimmed.startsWith('$$') && trimmed.endsWith('$$')) return trimmed;
+        if (trimmed.startsWith('\\[') && trimmed.endsWith('\\]')) return trimmed;
+        return `<p>${trimmed.replace(/\n/g, '<br>')}</p>`;
+      }).join('\n');
+
+      return html + renderedBlocks;
+    }
+
+    function render() {
+      const value = texInput.value;
+      charCount.textContent = `${value.length} 文字`;
+      previewPaper.innerHTML = parseLatex(value);
+
+      if (typeof renderMathInElement === 'function') {
+        renderMathInElement(previewPaper, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '\\[', right: '\\]', display: true },
+            { left: '$', right: '$', display: false },
+            { left: '\\(', right: '\\)', display: false }
+          ],
+          throwOnError: false
+        });
+      }
+    }
+
+    // 初期ロード
+    texInput.value = TEMPLATES.report;
+    window.addEventListener('DOMContentLoaded', render);
+    window.addEventListener('load', render);
+    texInput.addEventListener('input', render);
+
+    // テンプレート切り替え
+    templateSelect.addEventListener('change', (e) => {
+      texInput.value = TEMPLATES[e.target.value] || '';
+      render();
+    });
+
+    // スニペット挿入
+    document.querySelectorAll('.snippet-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const snippet = btn.getAttribute('data-snippet').replace(/\\n/g, '\n');
+        const start = texInput.selectionStart;
+        const end = texInput.selectionEnd;
+        const before = texInput.value.substring(0, start);
+        const after = texInput.value.substring(end);
+        texInput.value = before + snippet + after;
+        texInput.focus();
+        const cursorPos = start + snippet.length;
+        texInput.setSelectionRange(cursorPos, cursorPos);
+        render();
+      });
+    });
+
+    // .tex ファイル保存
+    document.getElementById('btn-download-tex').addEventListener('click', () => {
+      const blob = new Blob([texInput.value], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'document.tex';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // PDF出力（印刷ダイアログ）
+    document.getElementById('btn-print-pdf').addEventListener('click', () => {
+      window.print();
+    });
+  </script>
+</body>
+</html>
